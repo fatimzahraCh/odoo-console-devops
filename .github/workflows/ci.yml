@@ -74,7 +74,8 @@ jobs:
             target/site/jacoco
             target/surefire-reports
       - name: Analyse qualite SonarQube Cloud
-        if: env.SONAR_TOKEN != ''
+        # L'offre gratuite n'analyse que main et les pull requests vers main
+        if: env.SONAR_TOKEN != '' && (github.ref == 'refs/heads/main' || github.base_ref == 'main')
         env:
           SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
           SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}
