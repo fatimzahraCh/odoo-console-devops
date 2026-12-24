@@ -1,0 +1,39 @@
+// Lit les journaux de tous les pods par l'API Kubernetes et les envoie a Loki
+discovery.kubernetes "pods" {
+	role = "pod"
+}
+
+discovery.relabel "journaux" {
+	targets = discovery.kubernetes.pods.targets
+
+	rule {
+		source_labels = ["__meta_kubernetes_namespace"]
+		target_label  = "env"
+	}
+
+	rule {
+		source_labels = ["__meta_kubernetes_pod_label_app"]
+		target_label  = "app"
+	}
+
+	rule {
+		source_labels = ["__meta_kubernetes_pod_name"]
+		target_label  = "pod"
+	}
+
+	rule {
+		source_labels = ["__meta_kubernetes_pod_container_name"]
+		target_label  = "conteneur"
+	}
+}
+
+loki.source.kubernetes "journaux" {
+	targets    = discovery.relabel.journaux.output
+	forward_to = [loki.write.loki.receiver]
+}
+
+loki.write "loki" {
+	endpoint {
+		url = "http://loki:3100/loki/api/v1/push"
+	}
+}

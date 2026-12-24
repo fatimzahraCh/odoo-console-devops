@@ -347,6 +347,25 @@ utilise l'image du commit (`sha-xxxxxxx`), déjà testée et scannée.
 `sudo deployer prod --retour`. Si une nouvelle version ne démarre pas, la précédente est rétablie
 automatiquement.
 
+## Supervision
+
+| Outil | Rôle |
+|---|---|
+| Prometheus | Métriques de l'application, des conteneurs et de la machine |
+| Blackbox | Vérifie toutes les 15 secondes que les services répondent |
+| Loki et Alloy | Journaux de tous les pods, conservés 7 jours |
+| Grafana | Tableaux de bord (application et cluster) |
+| Alertmanager | Envoi des alertes par e-mail |
+
+Alertes : application arrêtée, Odoo arrêté, redémarrages en boucle, trop d'erreurs, réponses
+lentes (cible 300 ms), mémoire saturée, disque presque plein.
+
+```bash
+bash scripts/cloud-ssh.sh sudo monitoring acces     # adresse et compte Grafana
+bash scripts/cloud-ssh.sh sudo monitoring email     # compte Gmail d'envoi (mot de passe d'application)
+bash scripts/cloud-ssh.sh sudo monitoring tester    # provoque 3 pannes hors production, puis répare
+```
+
 ## Tests
 
 Backend :

@@ -1,0 +1,114 @@
+# Envoi des alertes par e-mail
+apiVersion: v1
+kind: Service
+metadata:
+  name: alertmanager
+spec:
+  selector:
+    app: alertmanager
+  ports:
+    - name: http
+      port: 9093
+      targetPort: 9093
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: alertmanager
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: alertmanager
+  template:
+    metadata:
+      labels:
+        app: alertmanager
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: configurer
+          image: busybox:1.37
+          command:
+            - sh
+            - -c
+            - sed -e "s/__EXPEDITEUR__/$(cat /etc/alertes/expediteur)/" -e "s/__DESTINATAIRE__/$(cat /etc/alertes/destinataire)/" /modele/alertmanager.yml.modele > /config/alertmanager.yml
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 32Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: modele
+              mountPath: /modele
+              readOnly: true
+            - name: secret
+              mountPath: /etc/alertes
+              readOnly: true
+            - name: config
+              mountPath: /config
+      containers:
+        - name: alertmanager
+          image: prom/alertmanager:v0.35.1
+          args:
+            - --config.file=/config/alertmanager.yml
+            - --storage.path=/alertmanager
+            - --cluster.listen-address=
+          ports:
+            - name: http
+              containerPort: 9093
+          readinessProbe:
+            httpGet:
+              path: /-/ready
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: config
+              mountPath: /config
+              readOnly: true
+            - name: secret
+              mountPath: /etc/alertes
+              readOnly: true
+            - name: donnees
+              mountPath: /alertmanager
+      volumes:
+        - name: modele
+          configMap:
+            name: alertmanager-modele
+        - name: secret
+          secret:
+            secretName: alertes-email
+        - name: config
+          emptyDir: {}
+        - name: donnees
+          emptyDir: {}

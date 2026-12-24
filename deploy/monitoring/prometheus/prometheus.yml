@@ -1,0 +1,87 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - /etc/prometheus/alertes.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+scrape_configs:
+  # L'application et le planificateur, dans les trois environnements
+  - job_name: application
+    metrics_path: /actuator/prometheus
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names: [dev, recette, prod]
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_container_port_name]
+        regex: gestion
+        action: keep
+      - source_labels: [__meta_kubernetes_namespace]
+        target_label: env
+      - source_labels: [__meta_kubernetes_pod_label_app]
+        target_label: app
+      - source_labels: [__meta_kubernetes_pod_name]
+        target_label: pod
+
+  # Disponibilite : une vraie requete HTTP toutes les 15 secondes
+  - job_name: disponibilite
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    static_configs:
+      - targets: ["http://app.dev.svc.cluster.local/login"]
+        labels: { env: dev, service: application }
+      - targets: ["http://app.recette.svc.cluster.local/login"]
+        labels: { env: recette, service: application }
+      - targets: ["http://app.prod.svc.cluster.local/login"]
+        labels: { env: prod, service: application }
+      - targets: ["http://odoo.dev.svc.cluster.local:8069/web/health"]
+        labels: { env: dev, service: odoo }
+      - targets: ["http://odoo.recette.svc.cluster.local:8069/web/health"]
+        labels: { env: recette, service: odoo }
+      - targets: ["http://odoo.prod.svc.cluster.local:8069/web/health"]
+        labels: { env: prod, service: odoo }
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox:9115
+
+  # Processeur et memoire de chaque conteneur
+  - job_name: conteneurs
+    scheme: https
+    metrics_path: /metrics/cadvisor
+    authorization:
+      credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+    # Le certificat du kubelet est signe par une autorite interne a K3s
+    tls_config:
+      insecure_skip_verify: true
+    kubernetes_sd_configs:
+      - role: node
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: container_(cpu_usage_seconds_total|memory_working_set_bytes)
+        action: keep
+      - source_labels: [namespace]
+        target_label: env
+
+  - job_name: machine
+    static_configs:
+      - targets: ["node-exporter:9100"]
+
+  - job_name: kubernetes
+    honor_labels: true
+    static_configs:
+      - targets: ["kube-state-metrics:8080"]
+
+  - job_name: monitoring
+    static_configs:
+      - targets: ["localhost:9090", "alertmanager:9093", "loki:3100"]
