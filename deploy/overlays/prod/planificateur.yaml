@@ -109,6 +109,7 @@ spec:
     matchLabels:
       app: planificateur
   policyTypes:
+  - Ingress
   - Egress
   egress:
   - to:
@@ -123,3 +124,10 @@ spec:
           app: odoo
     ports:
     - port: 8069
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: monitoring
+    ports:
+    - port: 8081

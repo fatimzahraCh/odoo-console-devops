@@ -1,0 +1,77 @@
+groups:
+  - name: disponibilite
+    rules:
+      - alert: ApplicationArretee
+        expr: probe_success{job="disponibilite", service="application"} == 0
+        for: 1m
+        labels:
+          gravite: critique
+        annotations:
+          titre: "L'application ne repond plus ({{ $labels.env }})"
+          description: "Aucune reponse depuis plus d'une minute."
+
+      - alert: OdooArrete
+        expr: probe_success{job="disponibilite", service="odoo"} == 0
+        for: 2m
+        labels:
+          gravite: critique
+        annotations:
+          titre: "Odoo ne repond plus ({{ $labels.env }})"
+          description: "Les ecrans de l'application n'affichent plus de donnees."
+
+      - alert: RedemarragesEnBoucle
+        expr: max by (namespace, pod) (max_over_time(kube_pod_container_status_waiting_reason{reason="CrashLoopBackOff"}[2m])) > 0
+        for: 1m
+        labels:
+          gravite: critique
+          env: "{{ $labels.namespace }}"
+        annotations:
+          titre: "Un conteneur redemarre en boucle ({{ $labels.namespace }})"
+          description: "Pod {{ $labels.pod }}."
+
+  - name: performance
+    rules:
+      - alert: TropDErreurs
+        expr: |
+          sum by (env) (rate(http_server_requests_seconds_count{job="application", status=~"5.."}[5m]))
+            / sum by (env) (rate(http_server_requests_seconds_count{job="application"}[5m])) > 0.05
+          and sum by (env) (rate(http_server_requests_seconds_count{job="application", status=~"5.."}[5m])) > 0.02
+        for: 2m
+        labels:
+          gravite: critique
+        annotations:
+          titre: "Trop d'erreurs ({{ $labels.env }})"
+          description: "{{ $value | humanizePercentage }} des requetes echouent."
+
+      # Les rapports Odoo sont exclus : leur duree depend d'Odoo, pas de l'application
+      - alert: ReponsesLentes
+        expr: |
+          histogram_quantile(0.95, sum by (env, le) (rate(http_server_requests_seconds_bucket{job="application", uri!~"/api/odoo.*|/actuator.*"}[5m]))) > 0.3
+        for: 5m
+        labels:
+          gravite: avertissement
+        annotations:
+          titre: "Reponses lentes ({{ $labels.env }})"
+          description: "95 % des requetes prennent jusqu'a {{ $value | humanizeDuration }} (cible : 300 ms)."
+
+  - name: machine
+    rules:
+      - alert: MemoireSaturee
+        expr: 1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes > 0.9
+        for: 5m
+        labels:
+          gravite: avertissement
+          env: cluster
+        annotations:
+          titre: "Memoire de la machine presque pleine"
+          description: "{{ $value | humanizePercentage }} utilises."
+
+      - alert: DisquePresquePlein
+        expr: 1 - node_filesystem_avail_bytes{mountpoint=~"/|/var/lib/rancher"} / node_filesystem_size_bytes{mountpoint=~"/|/var/lib/rancher"} > 0.85
+        for: 5m
+        labels:
+          gravite: avertissement
+          env: cluster
+        annotations:
+          titre: "Disque presque plein ({{ $labels.mountpoint }})"
+          description: "{{ $value | humanizePercentage }} utilises."

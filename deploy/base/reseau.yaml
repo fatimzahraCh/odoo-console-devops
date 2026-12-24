@@ -51,6 +51,8 @@ spec:
               kubernetes.io/metadata.name: monitoring
       ports:
         - port: 8081
+        # Sonde de disponibilite
+        - port: 8080
   egress:
     - to:
         - podSelector:
@@ -102,6 +104,9 @@ spec:
           podSelector:
             matchLabels:
               app.kubernetes.io/name: traefik
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
       ports:
         - port: 8069
   egress:

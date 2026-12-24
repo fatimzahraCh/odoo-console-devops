@@ -1,0 +1,14 @@
+- name: Installer la commande monitoring
+  ansible.builtin.copy:
+    src: monitoring.sh
+    dest: /usr/local/sbin/monitoring
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Installer Prometheus, Grafana, Loki et Alertmanager
+  ansible.builtin.command: /usr/local/sbin/monitoring installer
+  register: monitoring_installation
+  changed_when: "' configured' in monitoring_installation.stdout or ' created' in monitoring_installation.stdout"
+  async: 1800
+  poll: 15

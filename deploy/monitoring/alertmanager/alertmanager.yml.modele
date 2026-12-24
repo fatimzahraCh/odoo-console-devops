@@ -1,0 +1,36 @@
+# Complete au demarrage avec le secret "alertes-email"
+global:
+  smtp_smarthost: smtp.gmail.com:587
+  smtp_from: __EXPEDITEUR__
+  smtp_auth_username: __EXPEDITEUR__
+  smtp_auth_password_file: /etc/alertes/mot-de-passe
+  smtp_require_tls: true
+
+route:
+  receiver: email
+  group_by: [alertname, env]
+  group_wait: 15s
+  group_interval: 1m
+  repeat_interval: 4h
+
+# Si l'application est arretee, inutile de signaler aussi les effets
+inhibit_rules:
+  - source_matchers: ['alertname="ApplicationArretee"']
+    target_matchers: ['alertname=~"TropDErreurs|ReponsesLentes"']
+    equal: [env]
+
+receivers:
+  - name: email
+    email_configs:
+      - to: __DESTINATAIRE__
+        send_resolved: true
+        headers:
+          Subject: '[{{ if eq .Status "firing" }}ALERTE{{ else }}RESOLU{{ end }}] {{ (index .Alerts 0).Annotations.titre }}'
+        html: |
+          <h2>{{ if eq .Status "firing" }}Alerte en cours{{ else }}Alerte resolue{{ end }}</h2>
+          {{ range .Alerts }}
+          <p><b>{{ .Annotations.titre }}</b><br>
+          {{ .Annotations.description }}<br>
+          Gravite : {{ .Labels.gravite }}<br>
+          Debut : {{ .StartsAt.Format "02/01/2006 15:04:05" }} UTC</p>
+          {{ end }}

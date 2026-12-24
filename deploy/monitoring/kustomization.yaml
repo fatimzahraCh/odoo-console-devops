@@ -1,0 +1,34 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: monitoring
+
+resources:
+  - prometheus.yaml
+  - alertmanager.yaml
+  - grafana.yaml
+  - loki.yaml
+  - alloy.yaml
+  - sondes.yaml
+  - acces.yaml
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: odoo-console
+
+configMapGenerator:
+  - name: prometheus-config
+    files: [prometheus/prometheus.yml, prometheus/alertes.yml]
+  - name: alertmanager-modele
+    files: [alertmanager/alertmanager.yml.modele]
+  - name: grafana-sources
+    files: [grafana/sources.yaml]
+  - name: grafana-fournisseur
+    files: [grafana/tableaux.yaml]
+  - name: grafana-tableaux
+    files: [grafana/tableaux/application.json, grafana/tableaux/cluster.json]
+  - name: loki-config
+    files: [loki/loki.yaml]
+  - name: alloy-config
+    files: [alloy/config.alloy]
+  - name: blackbox-config
+    files: [blackbox/blackbox.yml]

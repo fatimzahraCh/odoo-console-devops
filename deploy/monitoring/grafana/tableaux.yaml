@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: odoo-console
+    folder: Odoo Console
+    type: file
+    options:
+      path: /var/lib/grafana/tableaux

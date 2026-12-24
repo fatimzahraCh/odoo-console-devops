@@ -42,6 +42,7 @@ etape "Termine"
 echo "Adresse du cluster : $IP"
 echo "Se connecter       : bash scripts/cloud-ssh.sh"
 echo "Adresses et comptes : bash scripts/cloud-ssh.sh sudo deployer prod --acces"
+echo "Tableaux de bord   : bash scripts/cloud-ssh.sh sudo monitoring acces"
 echo "Economiser         : bash scripts/cloud-stop.sh"
 
 etape "Variables a recopier dans GitHub (Settings > Secrets and variables > Actions > Variables)"
