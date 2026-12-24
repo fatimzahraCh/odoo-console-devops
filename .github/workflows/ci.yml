@@ -133,3 +133,87 @@ jobs:
       - name: Publier l'image qui vient d'etre scannee
         if: github.event_name == 'push' && (github.ref_name == 'main' || github.ref_name == 'develop' || github.ref_type == 'tag')
         run: docker push --all-tags "ghcr.io/${GITHUB_REPOSITORY,,}"
+
+  deploiement-dev:
+    name: Deploiement dev
+    needs: [image]
+    # Inactif tant que la variable AZURE_CLIENT_ID n'existe pas dans GitHub
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop' && vars.AZURE_CLIENT_ID != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment:
+      name: dev
+      url: ${{ steps.deploiement.outputs.adresse }}
+    concurrency:
+      group: deploiement-dev
+    permissions:
+      contents: read
+      id-token: write # jeton temporaire pour se connecter a Azure sans mot de passe
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Deployer
+        id: deploiement
+        run: bash scripts/ci-deployer.sh dev "sha-${GITHUB_SHA::7}" "$GITHUB_SHA"
+
+  deploiement-recette:
+    name: Deploiement recette
+    needs: [image]
+    # Inactif tant que la variable AZURE_CLIENT_ID n'existe pas dans GitHub
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.AZURE_CLIENT_ID != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment:
+      name: recette
+      url: ${{ steps.deploiement.outputs.adresse }}
+    concurrency:
+      group: deploiement-recette
+    permissions:
+      contents: read
+      id-token: write # jeton temporaire pour se connecter a Azure sans mot de passe
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Deployer
+        id: deploiement
+        run: bash scripts/ci-deployer.sh recette "sha-${GITHUB_SHA::7}" "$GITHUB_SHA"
+
+  deploiement-prod:
+    name: Deploiement production (validation manuelle)
+    needs: [deploiement-recette]
+    # Inactif tant que la variable AZURE_CLIENT_ID n'existe pas dans GitHub
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.AZURE_CLIENT_ID != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment:
+      name: prod
+      url: ${{ steps.deploiement.outputs.adresse }}
+    concurrency:
+      group: deploiement-prod
+    permissions:
+      contents: read
+      id-token: write # jeton temporaire pour se connecter a Azure sans mot de passe
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Deployer
+        id: deploiement
+        run: bash scripts/ci-deployer.sh prod "sha-${GITHUB_SHA::7}" "$GITHUB_SHA"

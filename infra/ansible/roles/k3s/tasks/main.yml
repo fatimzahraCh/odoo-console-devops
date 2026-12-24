@@ -1,0 +1,78 @@
+- name: Creer le dossier de configuration de K3s
+  ansible.builtin.file:
+    path: /etc/rancher/k3s
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Ecrire la configuration de K3s
+  ansible.builtin.template:
+    src: config.yaml.j2
+    dest: /etc/rancher/k3s/config.yaml
+    owner: root
+    group: root
+    mode: "0600"
+  notify: Redemarrer K3s
+
+- name: Lire la version de K3s installee
+  ansible.builtin.command: k3s --version
+  register: k3s_installe
+  changed_when: false
+  failed_when: false
+
+- name: Telecharger l'installateur officiel de cette version
+  ansible.builtin.get_url:
+    url: "https://raw.githubusercontent.com/k3s-io/k3s/{{ k3s_version | urlencode }}/install.sh"
+    dest: /usr/local/src/install-k3s.sh
+    checksum: "sha256:{{ k3s_script_sha256 }}"
+    owner: root
+    group: root
+    mode: "0700"
+
+# L'installateur verifie lui-meme l'empreinte du binaire telecharge
+- name: Installer K3s
+  ansible.builtin.command: /usr/local/src/install-k3s.sh
+  environment:
+    INSTALL_K3S_VERSION: "{{ k3s_version }}"
+    INSTALL_K3S_EXEC: server
+  when: k3s_version not in (k3s_installe.stdout | default(''))
+  changed_when: true
+
+# K3s ne doit jamais demarrer sans son disque
+- name: Creer le dossier des reglages du service K3s
+  ansible.builtin.file:
+    path: /etc/systemd/system/k3s.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Lier K3s au montage du disque
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/k3s.service.d/10-disque.conf
+    content: |
+      [Unit]
+      RequiresMountsFor=/var/lib/rancher
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Redemarrer K3s
+
+- name: Demarrer K3s
+  ansible.builtin.systemd_service:
+    name: k3s
+    state: started
+    enabled: true
+    daemon_reload: true
+
+- name: Appliquer les redemarrages en attente
+  ansible.builtin.meta: flush_handlers
+
+- name: Attendre que le noeud soit pret
+  ansible.builtin.command: k3s kubectl wait --for=condition=Ready node --all --timeout=20s
+  register: k3s_noeud
+  changed_when: false
+  retries: 15
+  delay: 10
+  until: k3s_noeud.rc == 0

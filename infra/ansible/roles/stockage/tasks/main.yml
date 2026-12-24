@@ -1,0 +1,22 @@
+- name: Attendre le disque de donnees
+  ansible.builtin.wait_for:
+    path: "{{ stockage_disque }}"
+    timeout: 120
+
+- name: Formater le disque s'il est vide
+  community.general.filesystem:
+    fstype: ext4
+    dev: "{{ stockage_disque }}"
+
+- name: Lire l'identifiant du disque
+  ansible.builtin.command: blkid -s UUID -o value {{ stockage_disque }}
+  register: stockage_uuid
+  changed_when: false
+
+- name: Monter le disque sur le dossier de K3s
+  ansible.posix.mount:
+    path: "{{ stockage_point_montage }}"
+    src: "UUID={{ stockage_uuid.stdout }}"
+    fstype: ext4
+    opts: defaults,nofail,discard
+    state: mounted

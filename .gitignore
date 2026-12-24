@@ -45,3 +45,10 @@ frontend/dist/
 frontend/.vite/
 *.log
 npm-debug.log*
+
+### Infrastructure (etat, cles et caches : jamais dans Git) ###
+.cloud/
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars

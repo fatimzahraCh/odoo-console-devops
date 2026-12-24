@@ -1,0 +1,125 @@
+# Meme image que l'application, en une seule copie, sans acces public
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: planificateur
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  progressDeadlineSeconds: 600
+  selector:
+    matchLabels:
+      app: planificateur
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: planificateur
+    spec:
+      serviceAccountName: app
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: planificateur
+        image: odoo-console
+        imagePullPolicy: Always
+        ports:
+        - name: http
+          containerPort: 8080
+        - name: gestion
+          containerPort: 8081
+        envFrom:
+        - configMapRef:
+            name: app-config
+        env:
+        - name: ALERTS_ENABLED
+          value: 'true'
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: odoo-console-secrets
+              key: mysql-app
+        - name: JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: odoo-console-secrets
+              key: jwt
+        - name: ODOO_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: odoo-console-secrets
+              key: odoo-api
+        - name: APP_BOOTSTRAP_ADMIN_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: odoo-console-secrets
+              key: app-admin
+        startupProbe:
+          httpGet:
+            path: /actuator/health/liveness
+            port: gestion
+          periodSeconds: 5
+          failureThreshold: 60
+        livenessProbe:
+          httpGet:
+            path: /actuator/health/liveness
+            port: gestion
+          periodSeconds: 15
+          timeoutSeconds: 3
+        readinessProbe:
+          httpGet:
+            path: /actuator/health/readiness
+            port: gestion
+          periodSeconds: 10
+          timeoutSeconds: 3
+        resources:
+          requests:
+            cpu: 50m
+            memory: 350Mi
+          limits:
+            cpu: '1'
+            memory: 768Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: tmp
+        emptyDir:
+          sizeLimit: 128Mi
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: planificateur
+spec:
+  podSelector:
+    matchLabels:
+      app: planificateur
+  policyTypes:
+  - Egress
+  egress:
+  - to:
+    - podSelector:
+        matchLabels:
+          app: mysql
+    ports:
+    - port: 3306
+  - to:
+    - podSelector:
+        matchLabels:
+          app: odoo
+    ports:
+    - port: 8069

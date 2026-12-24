@@ -288,6 +288,65 @@ L'image n'est publiée que depuis `main`, `develop` ou un tag `v*`.
 SonarQube Cloud s'active avec le secret `SONAR_TOKEN` et les variables `SONAR_ORGANIZATION` et
 `SONAR_PROJECT_KEY` du dépôt GitHub ; sans eux, l'étape est ignorée.
 
+## Infrastructure Azure
+
+Terraform crée le réseau, la machine et les disques ; Ansible installe K3s. À lancer dans
+Azure Cloud Shell (Bash), où les outils sont déjà présents :
+
+```bash
+git clone -b develop https://github.com/fatimzahraCh/odoo-console-devops.git
+cd odoo-console-devops
+bash scripts/cloud-up.sh
+```
+
+| Commande | Effet |
+|---|---|
+| `bash scripts/cloud-up.sh` | Crée, met à jour ou redémarre tout l'environnement |
+| `bash scripts/cloud-ssh.sh` | Ouvre une session sur la machine |
+| `bash scripts/cloud-stop.sh` | Arrête la machine sans rien effacer |
+| `bash scripts/cloud-down.sh` | Détruit tout, données comprises |
+
+- **État Terraform :** dans un stockage Azure privé, versionné et verrouillé. Il contient la clé
+  SSH générée : ne jamais le copier dans Git.
+- **Accès :** SSH limité à l'adresse IP de la personne qui lance le script ; l'API Kubernetes
+  n'est pas exposée sur Internet.
+- **Coût :** la machine s'arrête automatiquement chaque jour à 23 h (heure du Maroc).
+
+## Kubernetes
+
+Trois environnements isolés (`dev`, `recette`, `prod`) dans le même cluster K3s. Chacun a ses
+propres bases, ses mots de passe et ses règles réseau. Les manifestes sont dans `deploy/` :
+`base/` contient ce qui est commun, `overlays/` ce qui change par environnement.
+
+Sur le cluster, la commande `deployer` gère les versions :
+
+```bash
+bash scripts/cloud-ssh.sh sudo deployer recette main       # déployer une version
+bash scripts/cloud-ssh.sh sudo deployer recette --retour   # revenir à la précédente
+bash scripts/cloud-ssh.sh sudo deployer recette --acces    # adresses et comptes
+```
+
+- **Secrets :** tirés au hasard dans le cluster au premier déploiement, jamais dans Git.
+- **Réseau :** tout est interdit par défaut, seuls les flux utiles sont ouverts.
+- **HTTPS :** certificats Let's Encrypt obtenus et renouvelés par cert-manager.
+- **Charge :** en production, 2 à 4 copies de l'application selon le processeur utilisé (HPA).
+
+## Déploiement continu
+
+| Événement | Environnement | Validation |
+|---|---|---|
+| Push sur `develop` | `dev` | Automatique |
+| Fusion dans `main` | `recette` | Automatique |
+| Après la recette | `prod` | Manuelle, dans GitHub (environnement `prod`) |
+
+GitHub Actions se connecte à Azure sans mot de passe enregistré (OIDC). Son rôle Azure permet
+seulement de démarrer la machine du cluster et d'y lancer une commande. Chaque déploiement
+utilise l'image du commit (`sha-xxxxxxx`), déjà testée et scannée.
+
+**Retour arrière :** onglet *Actions* > *Retour arriere* > *Run workflow*, ou sur le cluster
+`sudo deployer prod --retour`. Si une nouvelle version ne démarre pas, la précédente est rétablie
+automatiquement.
+
 ## Tests
 
 Backend :

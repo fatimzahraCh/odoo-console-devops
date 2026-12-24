@@ -1,0 +1,96 @@
+- name: Installer les outils de deploiement
+  ansible.builtin.apt:
+    name:
+      - git
+      - openssl
+    state: present
+    lock_timeout: 300
+
+- name: Creer les dossiers de la plateforme
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+  loop:
+    - /etc/odoo-console
+    - /opt/odoo-console
+
+- name: Telecharger cert-manager
+  ansible.builtin.get_url:
+    url: "https://github.com/cert-manager/cert-manager/releases/download/{{ plateforme_cert_manager_version }}/cert-manager.yaml"
+    dest: /opt/odoo-console/cert-manager.yaml
+    checksum: "sha256:{{ plateforme_cert_manager_sha256 }}"
+    owner: root
+    group: root
+    mode: "0640"
+
+- name: Installer cert-manager
+  ansible.builtin.command: k3s kubectl apply --server-side --force-conflicts -f /opt/odoo-console/cert-manager.yaml
+  register: plateforme_cert_manager
+  changed_when: "'serverside-applied' in plateforme_cert_manager.stdout"
+
+- name: Attendre cert-manager
+  ansible.builtin.command: k3s kubectl -n cert-manager wait --for=condition=Available deployment --all --timeout=300s
+  changed_when: false
+
+- name: Attendre Traefik
+  ansible.builtin.command: k3s kubectl -n kube-system rollout status deployment/traefik --timeout=20s
+  register: plateforme_traefik
+  changed_when: false
+  retries: 20
+  delay: 10
+  until: plateforme_traefik.rc == 0
+
+- name: Ecrire l'emetteur de certificats Let's Encrypt
+  ansible.builtin.template:
+    src: emetteur.yaml.j2
+    dest: /opt/odoo-console/emetteur.yaml
+    owner: root
+    group: root
+    mode: "0640"
+
+- name: Declarer l'emetteur de certificats
+  ansible.builtin.command: k3s kubectl apply -f /opt/odoo-console/emetteur.yaml
+  register: plateforme_emetteur
+  changed_when: "'unchanged' not in plateforme_emetteur.stdout"
+  retries: 12
+  delay: 10
+  until: plateforme_emetteur.rc == 0
+
+- name: Ecrire la configuration des deploiements
+  ansible.builtin.template:
+    src: config.j2
+    dest: /etc/odoo-console/config
+    owner: root
+    group: root
+    mode: "0640"
+
+- name: Installer la commande deployer
+  ansible.builtin.copy:
+    src: deployer.sh
+    dest: /usr/local/sbin/deployer
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Copier les manifestes Kubernetes
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../deploy/"
+    dest: /opt/odoo-console/deploy/
+    owner: root
+    group: root
+    mode: "0640"
+    directory_mode: "0750"
+
+- name: Deployer les trois environnements (10 a 20 minutes la premiere fois)
+  ansible.builtin.command: "/usr/local/sbin/deployer {{ item.nom }} --defaut {{ item.version }}"
+  loop: "{{ plateforme_environnements }}"
+  loop_control:
+    label: "{{ item.nom }}"
+  register: plateforme_deploiement
+  changed_when: "' configured' in plateforme_deploiement.stdout or ' created' in plateforme_deploiement.stdout"
+  # Execution en arriere-plan : la session SSH ne risque pas d'expirer
+  async: 3600
+  poll: 15

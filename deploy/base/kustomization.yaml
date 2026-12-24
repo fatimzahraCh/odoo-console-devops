@@ -1,0 +1,33 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - app.yaml
+  - mysql.yaml
+  - odoo.yaml
+  - postgres.yaml
+  - reseau.yaml
+  - ingress.yaml
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: odoo-console
+
+configMapGenerator:
+  - name: app-config
+    literals:
+      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql:3306/odooassistant?serverTimezone=UTC
+      - DB_USERNAME=odooassistant
+      - ODOO_BASE_URL=http://odoo:8069
+      - ODOO_DATABASE=odoo_pfa
+      - ALERTS_ENABLED=true
+      - APP_BOOTSTRAP_ADMIN_EMAIL=admin@example.com
+  - name: odoo-scripts
+    files:
+      - scripts/initialiser.sh
+      - scripts/provisionner.py
+
+images:
+  - name: odoo-console
+    newName: ghcr.io/fatimzahrach/odoo-console-devops
+    newTag: __VERSION__
