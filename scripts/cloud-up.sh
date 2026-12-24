@@ -41,4 +41,5 @@ ANSIBLE_CONFIG="$ANSIBLE_DIR/ansible.cfg" ansible-playbook -i "$TRAVAIL/inventai
 etape "Termine"
 echo "Adresse du cluster : $IP"
 echo "Se connecter       : bash scripts/cloud-ssh.sh"
+echo "Adresses et comptes : bash scripts/cloud-ssh.sh sudo deployer prod --acces"
 echo "Economiser         : bash scripts/cloud-stop.sh"

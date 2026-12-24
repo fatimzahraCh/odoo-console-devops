@@ -23,3 +23,4 @@
     - role: base
     - role: stockage
     - role: k3s
+    - role: plateforme

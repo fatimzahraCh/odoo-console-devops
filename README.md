@@ -312,6 +312,25 @@ bash scripts/cloud-up.sh
   n'est pas exposée sur Internet.
 - **Coût :** la machine s'arrête automatiquement chaque jour à 23 h (heure du Maroc).
 
+## Kubernetes
+
+Trois environnements isolés (`dev`, `recette`, `prod`) dans le même cluster K3s. Chacun a ses
+propres bases, ses mots de passe et ses règles réseau. Les manifestes sont dans `deploy/` :
+`base/` contient ce qui est commun, `overlays/` ce qui change par environnement.
+
+Sur le cluster, la commande `deployer` gère les versions :
+
+```bash
+bash scripts/cloud-ssh.sh sudo deployer recette main       # déployer une version
+bash scripts/cloud-ssh.sh sudo deployer recette --retour   # revenir à la précédente
+bash scripts/cloud-ssh.sh sudo deployer recette --acces    # adresses et comptes
+```
+
+- **Secrets :** tirés au hasard dans le cluster au premier déploiement, jamais dans Git.
+- **Réseau :** tout est interdit par défaut, seuls les flux utiles sont ouverts.
+- **HTTPS :** certificats Let's Encrypt obtenus et renouvelés par cert-manager.
+- **Charge :** en production, 2 à 4 copies de l'application selon le processeur utilisé (HPA).
+
 ## Tests
 
 Backend :

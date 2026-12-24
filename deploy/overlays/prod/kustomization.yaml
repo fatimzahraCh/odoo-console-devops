@@ -1,0 +1,30 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: prod
+
+resources:
+  - ../../base
+  - mise-a-l-echelle.yaml
+  - planificateur.yaml
+
+images:
+  - name: odoo-console
+    newName: ghcr.io/fatimzahrach/odoo-console-devops
+    newTag: __VERSION__
+
+# Plusieurs copies de l'application tournent en production :
+# les alertes planifiees sont confiees a un seul pod, le planificateur
+configMapGenerator:
+  - name: app-config
+    behavior: merge
+    literals:
+      - ALERTS_ENABLED=false
+
+patches:
+  # Le nombre de copies est decide par le HorizontalPodAutoscaler
+  - target:
+      kind: Deployment
+      name: app
+    patch: |
+      - op: remove
+        path: /spec/replicas
