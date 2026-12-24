@@ -1,0 +1,75 @@
+name: odoo-console
+
+services:
+  app:
+    build: .
+    image: odoo-console:local
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/odooassistant?serverTimezone=UTC
+      DB_USERNAME: ${DB_USERNAME:?a definir dans .env}
+      DB_PASSWORD: ${DB_PASSWORD:?a definir dans .env}
+      JWT_SECRET: ${JWT_SECRET:?a definir dans .env}
+      ODOO_BASE_URL: http://odoo:8069
+      ODOO_DATABASE: ${ODOO_DATABASE:-odoo_pfa}
+      ODOO_API_KEY: ${ODOO_API_KEY:-}
+      APP_BOOTSTRAP_ADMIN_EMAIL: ${APP_BOOTSTRAP_ADMIN_EMAIL:-}
+      APP_BOOTSTRAP_ADMIN_PASSWORD: ${APP_BOOTSTRAP_ADMIN_PASSWORD:-}
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
+      - "127.0.0.1:${MANAGEMENT_PORT:-8081}:8081"
+
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?a definir dans .env}
+      MYSQL_DATABASE: odooassistant
+      MYSQL_USER: ${DB_USERNAME:?a definir dans .env}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?a definir dans .env}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  odoo:
+    image: odoo:19.0
+    restart: unless-stopped
+    depends_on:
+      odoo-db:
+        condition: service_healthy
+    environment:
+      HOST: odoo-db
+      USER: odoo
+      PASSWORD: ${ODOO_DB_PASSWORD:?a definir dans .env}
+    ports:
+      - "127.0.0.1:${ODOO_PORT:-8070}:8069"
+    volumes:
+      - odoo-data:/var/lib/odoo
+
+  odoo-db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: odoo
+      POSTGRES_PASSWORD: ${ODOO_DB_PASSWORD:?a definir dans .env}
+    volumes:
+      - odoo-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U odoo -d postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  mysql-data:
+  odoo-data:
+  odoo-db-data:

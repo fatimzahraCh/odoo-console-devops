@@ -1,0 +1,13 @@
+.git
+.github
+.idea
+.vscode
+target
+**/node_modules
+src/main/resources/static
+# Secrets : ne jamais les envoyer au build
+**/application-local.properties
+.env
+.env.*
+*.md
+*.log

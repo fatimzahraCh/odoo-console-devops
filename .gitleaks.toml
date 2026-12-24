@@ -1,0 +1,6 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Cle JWT factice, utilisee uniquement par les tests"
+paths = ['''^src/test/resources/application\.properties$''']

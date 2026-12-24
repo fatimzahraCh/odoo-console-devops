@@ -1,0 +1,22 @@
+package ma.emsi.odooassistant.odoo.exception;
+
+import org.springframework.http.HttpStatus;
+
+public class OdooException extends RuntimeException {
+
+    private final HttpStatus status;
+
+    public OdooException(HttpStatus status, String message) {
+        super(message);
+        this.status = status;
+    }
+
+    public OdooException(HttpStatus status, String message, Throwable cause) {
+        super(message, cause);
+        this.status = status;
+    }
+
+    public HttpStatus getStatus() {
+        return status;
+    }
+}
