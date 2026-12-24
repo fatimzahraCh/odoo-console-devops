@@ -1,0 +1,25 @@
+- name: Preparer le cluster K3s
+  hosts: cluster
+  become: true
+  gather_facts: false
+
+  pre_tasks:
+    - name: Attendre que la machine reponde en SSH
+      ansible.builtin.wait_for_connection:
+        timeout: 300
+      become: false
+
+    - name: Attendre la fin du premier demarrage (cloud-init)
+      ansible.builtin.command: cloud-init status --wait
+      register: site_cloud_init
+      changed_when: false
+      # 2 = termine avec des avertissements sans gravite
+      failed_when: site_cloud_init.rc not in [0, 2]
+
+    - name: Lire les informations de la machine
+      ansible.builtin.setup:
+
+  roles:
+    - role: base
+    - role: stockage
+    - role: k3s

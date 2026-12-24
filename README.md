@@ -288,6 +288,30 @@ L'image n'est publiée que depuis `main`, `develop` ou un tag `v*`.
 SonarQube Cloud s'active avec le secret `SONAR_TOKEN` et les variables `SONAR_ORGANIZATION` et
 `SONAR_PROJECT_KEY` du dépôt GitHub ; sans eux, l'étape est ignorée.
 
+## Infrastructure Azure
+
+Terraform crée le réseau, la machine et les disques ; Ansible installe K3s. À lancer dans
+Azure Cloud Shell (Bash), où les outils sont déjà présents :
+
+```bash
+git clone -b develop https://github.com/fatimzahraCh/odoo-console-devops.git
+cd odoo-console-devops
+bash scripts/cloud-up.sh
+```
+
+| Commande | Effet |
+|---|---|
+| `bash scripts/cloud-up.sh` | Crée, met à jour ou redémarre tout l'environnement |
+| `bash scripts/cloud-ssh.sh` | Ouvre une session sur la machine |
+| `bash scripts/cloud-stop.sh` | Arrête la machine sans rien effacer |
+| `bash scripts/cloud-down.sh` | Détruit tout, données comprises |
+
+- **État Terraform :** dans un stockage Azure privé, versionné et verrouillé. Il contient la clé
+  SSH générée : ne jamais le copier dans Git.
+- **Accès :** SSH limité à l'adresse IP de la personne qui lance le script ; l'API Kubernetes
+  n'est pas exposée sur Internet.
+- **Coût :** la machine s'arrête automatiquement chaque jour à 23 h (heure du Maroc).
+
 ## Tests
 
 Backend :

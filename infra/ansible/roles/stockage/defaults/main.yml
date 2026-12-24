@@ -1,0 +1,2 @@
+stockage_disque: /dev/disk/azure/scsi1/lun0
+stockage_point_montage: /var/lib/rancher

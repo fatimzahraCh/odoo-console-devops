@@ -1,0 +1,9 @@
+# Gere par Ansible
+write-kubeconfig-mode: "0600"
+# Les secrets Kubernetes sont chiffres sur le disque
+secrets-encryption: true
+node-label:
+  - "projet=odoo-console"
+kubelet-arg:
+  - "container-log-max-size=20Mi"
+  - "container-log-max-files=3"

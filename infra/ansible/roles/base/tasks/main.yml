@@ -1,0 +1,44 @@
+- name: Installer les paquets de base
+  ansible.builtin.apt:
+    name:
+      - curl
+      - unattended-upgrades
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+    lock_timeout: 300
+
+- name: Activer les mises a jour de securite automatiques
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Durcir la configuration SSH
+  ansible.builtin.copy:
+    dest: /etc/ssh/sshd_config.d/10-durcissement.conf
+    content: |
+      PermitRootLogin no
+      PasswordAuthentication no
+      X11Forwarding no
+      MaxAuthTries 3
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/sbin/sshd -t -f %s
+  notify: Recharger SSH
+
+- name: Augmenter les limites de surveillance de fichiers (Loki, Promtail)
+  ansible.posix.sysctl:
+    name: "{{ item.nom }}"
+    value: "{{ item.valeur }}"
+    sysctl_file: /etc/sysctl.d/90-kubernetes.conf
+  loop:
+    - { nom: fs.inotify.max_user_instances, valeur: "1024" }
+    - { nom: fs.inotify.max_user_watches, valeur: "524288" }
+  loop_control:
+    label: "{{ item.nom }}"
