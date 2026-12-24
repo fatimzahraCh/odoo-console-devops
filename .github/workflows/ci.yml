@@ -43,7 +43,7 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npm run lint
       - run: npm audit --audit-level=critical
       - run: npm run build
@@ -74,7 +74,8 @@ jobs:
             target/site/jacoco
             target/surefire-reports
       - name: Analyse qualite SonarQube Cloud
-        if: env.SONAR_TOKEN != ''
+        # L'offre gratuite n'analyse que main et les pull requests vers main
+        if: env.SONAR_TOKEN != '' && (github.ref == 'refs/heads/main' || github.base_ref == 'main')
         env:
           SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
           SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}
