@@ -15,7 +15,7 @@ erreur() {
   exit 1
 }
 
-for outil in az terraform ansible-playbook curl ssh; do
+for outil in az terraform ansible-playbook curl ssh python3; do
   command -v "$outil" >/dev/null || erreur "$outil est introuvable. Utilisez Azure Cloud Shell (Bash)."
 done
 
@@ -26,6 +26,13 @@ COMPTE_ETAT="tfstate$(printf '%s' "$ARM_SUBSCRIPTION_ID" | sha256sum | cut -c1-1
 TF_VAR_ip_admin="$(curl -4 -fsS --max-time 15 https://api.ipify.org)" || erreur "adresse IP publique introuvable"
 export TF_VAR_ip_admin
 export TF_VAR_region="$REGION"
+
+# Identite permanente du depot GitHub (noms et numeros), pour le deploiement automatique
+DEPOT_GITHUB="${DEPOT_GITHUB:-fatimzahraCh/odoo-console-devops}"
+TF_VAR_sujet_depot_github="$(curl -fsS --max-time 20 "https://api.github.com/repos/$DEPOT_GITHUB" |
+  python3 -c 'import json,sys; d=json.load(sys.stdin); print("repo:%s@%d/%s@%d" % (d["owner"]["login"], d["owner"]["id"], d["name"], d["id"]))')" ||
+  erreur "le depot GitHub $DEPOT_GITHUB est introuvable, reessayez dans quelques minutes"
+export TF_VAR_sujet_depot_github
 export TF_IN_AUTOMATION=1
 
 umask 077

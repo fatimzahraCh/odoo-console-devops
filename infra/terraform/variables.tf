@@ -36,3 +36,13 @@ variable "heure_arret" {
   type        = string
   default     = "2300"
 }
+
+variable "sujet_depot_github" {
+  description = "Depot autorise a deployer : repo:NOM@ID/DEPOT@ID, lu par scripts/cloud-env.sh"
+  type        = string
+
+  validation {
+    condition     = can(regex("^repo:[^@/:*]+@[0-9]+/[^@/:*]+@[0-9]+$", var.sujet_depot_github))
+    error_message = "Format attendu : repo:NOM@ID/DEPOT@ID."
+  }
+}

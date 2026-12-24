@@ -39,3 +39,17 @@ module "machine" {
   heure_arret       = var.heure_arret
   tags              = local.tags
 }
+
+data "azurerm_client_config" "actuel" {}
+
+module "identite_github" {
+  source = "./modules/identite_github"
+
+  projet            = var.projet
+  region            = azurerm_resource_group.principal.location
+  groupe_ressources = azurerm_resource_group.principal.name
+  abonnement_id     = data.azurerm_client_config.actuel.subscription_id
+  machine_id        = module.machine.id
+  sujet_depot       = var.sujet_depot_github
+  tags              = local.tags
+}

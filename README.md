@@ -331,6 +331,22 @@ bash scripts/cloud-ssh.sh sudo deployer recette --acces    # adresses et comptes
 - **HTTPS :** certificats Let's Encrypt obtenus et renouvelés par cert-manager.
 - **Charge :** en production, 2 à 4 copies de l'application selon le processeur utilisé (HPA).
 
+## Déploiement continu
+
+| Événement | Environnement | Validation |
+|---|---|---|
+| Push sur `develop` | `dev` | Automatique |
+| Fusion dans `main` | `recette` | Automatique |
+| Après la recette | `prod` | Manuelle, dans GitHub (environnement `prod`) |
+
+GitHub Actions se connecte à Azure sans mot de passe enregistré (OIDC). Son rôle Azure permet
+seulement de démarrer la machine du cluster et d'y lancer une commande. Chaque déploiement
+utilise l'image du commit (`sha-xxxxxxx`), déjà testée et scannée.
+
+**Retour arrière :** onglet *Actions* > *Retour arriere* > *Run workflow*, ou sur le cluster
+`sudo deployer prod --retour`. Si une nouvelle version ne démarre pas, la précédente est rétablie
+automatiquement.
+
 ## Tests
 
 Backend :

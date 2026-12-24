@@ -3,7 +3,7 @@
 source "$(dirname "${BASH_SOURCE[0]}")/cloud-env.sh"
 
 etape "1/5 Preparation de l'abonnement"
-for fournisseur in Microsoft.Compute Microsoft.Network Microsoft.Storage Microsoft.DevTestLab; do
+for fournisseur in Microsoft.Compute Microsoft.Network Microsoft.Storage Microsoft.DevTestLab Microsoft.ManagedIdentity; do
   az provider register --namespace "$fournisseur" --wait
 done
 quota="$(az vm list-usage -l "$REGION" --query "[?name.value=='standardBasv2Family'].limit" -o tsv)"
@@ -43,3 +43,8 @@ echo "Adresse du cluster : $IP"
 echo "Se connecter       : bash scripts/cloud-ssh.sh"
 echo "Adresses et comptes : bash scripts/cloud-ssh.sh sudo deployer prod --acces"
 echo "Economiser         : bash scripts/cloud-stop.sh"
+
+etape "Variables a recopier dans GitHub (Settings > Secrets and variables > Actions > Variables)"
+echo "AZURE_CLIENT_ID       $(terraform -chdir="$TF_DIR" output -raw azure_client_id)"
+echo "AZURE_TENANT_ID       $(terraform -chdir="$TF_DIR" output -raw azure_tenant_id)"
+echo "AZURE_SUBSCRIPTION_ID $(terraform -chdir="$TF_DIR" output -raw azure_subscription_id)"
